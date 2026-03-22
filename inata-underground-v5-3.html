@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>地下 TAPE</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+JP:wght@400;700;900&family=Boogaloo&display=swap');
+
+  :root {
+    --bg: #0c0b09;
+    --surface: #141210;
+    --surface2: #1a1815;
+    --border: #2c2820;
+    --accent: #e8ff00;
+    --accent2: #ff4400;
+    --amber: #ffb800;
+    --tape-brown: #6b4c2a;
+    --tape-light: #8b6840;
+    --dim: #4a4035;
+    --text: #b8a898;
+    --white: #f0e8d8;
+    --mono: 'Share Tech Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Noto Sans JP', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* scanlines */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.04) 3px, rgba(0,0,0,0.04) 4px);
+    pointer-events: none;
+    z-index: 9997;
+  }
+
+  /* ═══════════════════════════════
+     HEADER / CASSETTE LOGO
+  ═══════════════════════════════ */
+  .header {
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    padding: 0 16px 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+
+  /* カセットロゴ全体 */
+  .cassette-logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0 4px;
+    margin-bottom: 10px;
+  }
+
+  .cassette-svg-wrap {
+    flex-shrink: 0;
+  }
+
+  .logo-text-area {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .logo-title {
+    font-family: 'Boogaloo', cursive;
+    font-size: 28px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    line-height: 1;
+    text-shadow: 2px 2px 0px rgba(232,255,0,0.15), 0 0 20px rgba(232,255,0,0.2);
+  }
+
+  .logo-title em {
+    font-style: normal;
+    color: var(--accent2);
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 8px;
+    color: var(--dim);
+    letter-spacing: 4px;
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .logo-sub::before {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    height: 1px;
+    background: var(--accent2);
+  }
+
+  .shuffle-btn {
+    flex-shrink: 0;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 6px 10px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.15s;
+  }
+
+  .shuffle-btn.on {
+    border-color: var(--accent);
+    color: var(--accent);
+    text-shadow: 0 0 8px var(--accent);
+    box-shadow: 0 0 10px rgba(232,255,0,0.1);
+  }
+
+  /* カセットSVGアニメーション */
+  .reel-left, .reel-right {
+    transform-origin: center;
+  }
+
+  .reel-left.spinning {
+    animation: spinL 1.8s linear infinite;
+    transform-origin: 22px 22px;
+  }
+
+  .reel-right.spinning {
+    animation: spinR 1.8s linear infinite;
+    transform-origin: 66px 22px;
+  }
+
+  @keyframes spinL {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes spinR {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* フィルター */
+  .filter-wrap {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .filter-wrap::-webkit-scrollbar { display: none; }
+
+  .f-btn {
+    flex-shrink: 0;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 8px;
+    padding: 5px 9px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    transition: all 0.1s;
+    border-radius: 0;
+  }
+
+  .f-btn.active {
+    border-color: var(--amber);
+    color: var(--amber);
+    background: rgba(255,184,0,0.06);
+  }
+
+  /* ═══════════════════════════════
+     PLAYER — ラジカセ風
+  ═══════════════════════════════ */
+  .player {
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    padding: 14px 16px 16px;
+    position: relative;
+  }
+
+  /* テープ走行インジケーター */
+  .tape-transport {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .transport-label {
+    font-family: var(--mono);
+    font-size: 7px;
+    letter-spacing: 3px;
+    color: var(--accent2);
+  }
+
+  .transport-dots {
+    display: flex;
+    gap: 3px;
+  }
+
+  .t-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .t-dot.active {
+    background: var(--accent2);
+    box-shadow: 0 0 4px var(--accent2);
+    animation: dotblink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes dotblink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* LCD風 曲名表示 */
+  .lcd-display {
+    background: #0a0e06;
+    border: 1px solid #1a2010;
+    border-radius: 2px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+  }
+
+  .lcd-display::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 1px, rgba(100,200,50,0.015) 1px, rgba(100,200,50,0.015) 2px);
+    pointer-events: none;
+  }
+
+  .lcd-track-title {
+    font-family: var(--mono);
+    font-size: 15px;
+    color: #a8d060;
+    text-shadow: 0 0 8px rgba(168,208,96,0.4);
+    line-height: 1.2;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 1px;
+  }
+
+  .lcd-track-title.placeholder {
+    color: #3a5020;
+    font-size: 11px;
+    letter-spacing: 2px;
+  }
+
+  .lcd-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .lcd-artist {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: #5a8030;
+    letter-spacing: 2px;
+  }
+
+  .lcd-year {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: #4a7025;
+    letter-spacing: 1px;
+  }
+
+  /* テープリール（ミニ） */
+  .mini-reels {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mini-reel {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--tape-brown);
+    border-radius: 50%;
+    position: relative;
+    transition: border-color 0.3s;
+  }
+
+  .mini-reel::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 1px solid var(--tape-light);
+    border-radius: 50%;
+  }
+
+  .mini-reel::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 4px;
+    height: 4px;
+    background: var(--tape-brown);
+    border-radius: 50%;
+  }
+
+  .mini-reel.spinning {
+    border-color: var(--amber);
+    animation: miniSpin 1.5s linear infinite;
+  }
+
+  @keyframes miniSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  .tape-line-mini {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--tape-brown), var(--tape-light), var(--tape-brown));
+    max-width: 60px;
+    position: relative;
+  }
+
+  .tape-speed {
+    font-family: var(--mono);
+    font-size: 7px;
+    color: var(--dim);
+    letter-spacing: 2px;
+  }
+
+  /* YouTube */
+  .yt-wrap {
+    position: relative;
+    width: 100%;
+    padding-top: 56.25%;
+    background: #050403;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+
+  .yt-wrap iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .yt-ph {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+    background: #050403;
+  }
+
+  .yt-ph-icon {
+    font-size: 28px;
+    color: var(--border);
+  }
+
+  .yt-ph-text {
+    font-family: var(--mono);
+    font-size: 8px;
+    color: #2a2218;
+    letter-spacing: 3px;
+    text-align: center;
+    line-height: 1.9;
+  }
+
+  /* コントロール — ラジカセのボタン風 */
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .c-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-bottom: 3px solid #0a0805;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    width: 44px;
+    height: 40px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.08s;
+    letter-spacing: 0;
+    border-radius: 2px;
+  }
+
+  .c-btn:active {
+    border-bottom-width: 1px;
+    transform: translateY(2px);
+  }
+
+  .c-btn.play {
+    width: 56px;
+    height: 48px;
+    border-color: #3a3020;
+    border-bottom-color: #0a0805;
+    border-bottom-width: 4px;
+    color: var(--accent);
+    font-size: 18px;
+    background: #1e1a12;
+  }
+
+  .c-btn.play.inactive {
+    color: var(--dim);
+    background: var(--surface2);
+    border-color: var(--border);
+  }
+
+  /* 時代背景ノート */
+  .now-note {
+    display: none;
+    background: #080705;
+    border-left: 2px solid var(--amber);
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    position: relative;
+  }
+
+  .now-note.visible { display: block; }
+
+  .note-label {
+    font-family: var(--mono);
+    font-size: 7px;
+    letter-spacing: 3px;
+    color: var(--amber);
+    margin-bottom: 6px;
+    opacity: 0.6;
+  }
+
+  .note-text {
+    font-size: 11px;
+    color: #5a5040;
+    line-height: 1.85;
+  }
+
+  .note-edit-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: none;
+    border: 1px solid #2a2010;
+    color: #3a2e1a;
+    font-family: var(--mono);
+    font-size: 7px;
+    padding: 3px 7px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.1s;
+  }
+
+  .note-edit-btn:active { opacity: 0.5; }
+
+  /* ═══════════════════════════════
+     TRACK LIST
+  ═══════════════════════════════ */
+  .list-header {
+    padding: 10px 16px 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky;
+    top: 0; /* header の下に来るよう JS で調整 */
+  }
+
+  .list-label {
+    font-family: var(--mono);
+    font-size: 7px;
+    letter-spacing: 4px;
+    color: var(--dim);
+  }
+
+  .list-count {
+    font-family: var(--mono);
+    font-size: 7px;
+    color: #2a2218;
+  }
+
+  .track-list { padding-bottom: 80px; }
+
+  .t-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.02);
+    cursor: pointer;
+    transition: background 0.08s;
+  }
+
+  .t-item:active { background: rgba(255,255,255,0.02); }
+
+  .t-item.playing {
+    background: rgba(255,184,0,0.04);
+    border-left: 2px solid var(--amber);
+    padding-left: 14px;
+  }
+
+  .t-num {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: #252015;
+    min-width: 20px;
+    text-align: right;
+  }
+
+  .t-item.playing .t-num { color: var(--amber); }
+
+  .t-info { flex: 1; min-width: 0; }
+
+  .t-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--white);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+
+  .t-item.playing .t-name { color: var(--amber); }
+
+  .t-artist {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: #3a3025;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  .t-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+
+  .t-year {
+    font-family: var(--mono);
+    font-size: 8px;
+    color: #2a2015;
+  }
+
+  .note-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--amber);
+    opacity: 0.4;
+  }
+
+  .yt-badge {
+    font-size: 7px;
+    color: var(--accent2);
+    border: 1px solid rgba(255,68,0,0.3);
+    padding: 1px 3px;
+    font-family: var(--mono);
+    opacity: 0.5;
+  }
+
+  /* EQ */
+  .eq {
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+    height: 12px;
+  }
+
+  .eq span {
+    width: 2px;
+    background: var(--amber);
+    border-radius: 1px;
+    animation: eq 0.7s ease-in-out infinite alternate;
+  }
+
+  .eq span:nth-child(1) { height: 4px; animation-delay: 0s; }
+  .eq span:nth-child(2) { height: 11px; animation-delay: 0.2s; }
+  .eq span:nth-child(3) { height: 6px; animation-delay: 0.1s; }
+
+  @keyframes eq {
+    from { transform: scaleY(0.25); }
+    to { transform: scaleY(1); }
+  }
+
+  /* ═══════════════════════════════
+     MODAL
+  ═══════════════════════════════ */
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    z-index: 1000;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .modal.open { display: flex; }
+
+  .modal-box {
+    background: #0f0d0a;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    width: 100%;
+    max-width: 480px;
+    padding: 20px 20px 36px;
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+
+  /* モーダルヘッダー：カセットラベル風 */
+  .modal-label-area {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    padding: 10px 12px;
+    margin-bottom: 16px;
+  }
+
+  .modal-track-title {
+    font-family: 'Boogaloo', cursive;
+    font-size: 18px;
+    color: var(--white);
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+  }
+
+  .modal-track-sub {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--dim);
+    letter-spacing: 2px;
+  }
+
+  .modal-section {
+    font-family: var(--mono);
+    font-size: 7px;
+    letter-spacing: 3px;
+    color: var(--accent2);
+    margin-bottom: 8px;
+    margin-top: 16px;
+  }
+
+  .modal-input {
+    width: 100%;
+    background: #080604;
+    border: 1px solid var(--border);
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    outline: none;
+    letter-spacing: 1px;
+    border-radius: 0;
+  }
+
+  .modal-input:focus { border-color: var(--amber); }
+
+  textarea.modal-input {
+    resize: none;
+    min-height: 90px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 11px;
+    line-height: 1.8;
+    letter-spacing: 0;
+  }
+
+  .modal-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .modal-btn {
+    flex: 1;
+    background: none;
+    border: 1px solid var(--border);
+    border-bottom: 3px solid #050402;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 10px 4px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.08s;
+    border-radius: 2px;
+  }
+
+  .modal-btn:active {
+    border-bottom-width: 1px;
+    transform: translateY(2px);
+  }
+
+  .modal-btn.primary {
+    border-color: var(--amber);
+    border-bottom-color: #2a1800;
+    color: var(--amber);
+  }
+
+  .modal-btn.yt-btn {
+    border-color: #3a1a0a;
+    color: #884422;
+  }
+
+  .modal-hint {
+    font-size: 10px;
+    color: #2a2015;
+    margin-top: 12px;
+    line-height: 1.8;
+  }
+
+  hr.modal-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 14px 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="modal-label-area">
+      <div class="modal-track-title" id="modalTitle"></div>
+      <div class="modal-track-sub" id="modalSub"></div>
+    </div>
+
+    <div class="modal-section">// YOUTUBE ID</div>
+    <input class="modal-input" id="modalYtInput" type="text" placeholder="URL or ID を貼り付け" />
+    <button class="modal-btn yt-btn" id="modalSearch" style="width:100%;margin-bottom:4px;">▶ YouTube で検索 ↗</button>
+
+    <hr class="modal-divider">
+
+    <div class="modal-section">// 時代背景・メモ</div>
+    <textarea class="modal-input" id="modalNoteInput" placeholder="自由に書き換えてOK"></textarea>
+
+    <div class="modal-btns">
+      <button class="modal-btn" id="modalCancel">CANCEL</button>
+      <button class="modal-btn primary" id="modalSave">SAVE</button>
+    </div>
+    <div class="modal-hint" id="modalHint"></div>
+  </div>
+</div>
+
+<!-- ═══════ HEADER ═══════ -->
+<div class="header" id="mainHeader">
+  <div class="cassette-logo">
+
+    <!-- カセットSVGロゴ -->
+    <div class="cassette-svg-wrap">
+      <svg width="90" height="56" viewBox="0 0 90 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- ケース外枠 -->
+        <rect x="1" y="1" width="88" height="54" rx="4" fill="#1a1510" stroke="#3a2e1a" stroke-width="1.5"/>
+        <!-- ケース内側くぼみ -->
+        <rect x="6" y="6" width="78" height="44" rx="2" fill="#0e0c08" stroke="#2a2010" stroke-width="1"/>
+        <!-- テープウィンドウ（中央の楕円） -->
+        <ellipse cx="45" cy="28" rx="18" ry="12" fill="#080604" stroke="#2a2010" stroke-width="1"/>
+        <!-- テープ -->
+        <path d="M28 28 Q45 20 62 28" stroke="#4a3820" stroke-width="1.5" fill="none"/>
+        <!-- リール左 -->
+        <g class="reel-left" id="svgReelL">
+          <circle cx="22" cy="28" r="10" fill="#141008" stroke="#3a2c10" stroke-width="1.2"/>
+          <circle cx="22" cy="28" r="6" fill="#0c0906" stroke="#2a2010" stroke-width="1"/>
+          <circle cx="22" cy="28" r="2" fill="#3a2c10"/>
+          <!-- スポーク -->
+          <line x1="22" y1="22" x2="22" y2="18" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="26.2" y1="25" x2="29.5" y2="23" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="26.2" y1="31" x2="29.5" y2="33" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="22" y1="34" x2="22" y2="38" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="17.8" y1="31" x2="14.5" y2="33" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="17.8" y1="25" x2="14.5" y2="23" stroke="#3a2c10" stroke-width="1"/>
+        </g>
+        <!-- リール右 -->
+        <g class="reel-right" id="svgReelR">
+          <circle cx="68" cy="28" r="10" fill="#141008" stroke="#3a2c10" stroke-width="1.2"/>
+          <circle cx="68" cy="28" r="6" fill="#0c0906" stroke="#2a2010" stroke-width="1"/>
+          <circle cx="68" cy="28" r="2" fill="#3a2c10"/>
+          <line x1="68" y1="22" x2="68" y2="18" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="72.2" y1="25" x2="75.5" y2="23" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="72.2" y1="31" x2="75.5" y2="33" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="68" y1="34" x2="68" y2="38" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="63.8" y1="31" x2="60.5" y2="33" stroke="#3a2c10" stroke-width="1"/>
+          <line x1="63.8" y1="25" x2="60.5" y2="23" stroke="#3a2c10" stroke-width="1"/>
+        </g>
+        <!-- ラベル部分（カセットの上下） -->
+        <rect x="10" y="6" width="70" height="10" rx="1" fill="#1e1810" stroke="#2a2010" stroke-width="0.5"/>
+        <!-- ラベルのテキスト風ライン -->
+        <line x1="14" y1="9" x2="50" y2="9" stroke="#3a2c10" stroke-width="1"/>
+        <line x1="14" y1="12" x2="42" y2="12" stroke="#2a2010" stroke-width="0.8"/>
+        <!-- アクセントライン（赤） -->
+        <rect x="10" y="6" width="3" height="10" fill="#661800" rx="0.5"/>
+        <!-- 下部ラベル -->
+        <rect x="10" y="40" width="70" height="10" rx="1" fill="#1e1810" stroke="#2a2010" stroke-width="0.5"/>
+        <rect x="10" y="40" width="3" height="10" fill="#661800" rx="0.5"/>
+        <!-- ヘッドギャップ（中央下） -->
+        <rect x="38" y="48" width="14" height="3" rx="1" fill="#0a0806" stroke="#2a2010" stroke-width="0.5"/>
+      </svg>
+    </div>
+
+    <div class="logo-text-area">
+      <div class="logo-title">地下<em>TAPE</em></div>
+      <div class="logo-sub">UNDERGROUND JP RAP 1995–2006</div>
+    </div>
+
+    <button class="shuffle-btn" id="shuffleBtn">⇄</button>
+  </div>
+
+  <div class="filter-wrap" id="filterWrap"></div>
+</div>
+
+<!-- ═══════ PLAYER ═══════ -->
+<div class="player">
+
+  <!-- テープ走行インジケーター -->
+  <div class="tape-transport">
+    <div class="transport-label" id="transportLabel">STOP</div>
+    <div class="transport-dots">
+      <div class="t-dot" id="td1"></div>
+      <div class="t-dot" id="td2"></div>
+      <div class="t-dot" id="td3"></div>
+    </div>
+  </div>
+
+  <!-- LCD風ディスプレイ -->
+  <div class="lcd-display">
+    <div class="lcd-track-title placeholder" id="lcdTitle">— SELECT TRACK —</div>
+    <div class="lcd-meta">
+      <div class="lcd-artist" id="lcdArtist"></div>
+      <div class="lcd-year" id="lcdYear"></div>
+    </div>
+  </div>
+
+  <!-- 時代背景ノート -->
+  <div class="now-note" id="nowNote">
+    <div class="note-label">// 時代背景・メモ</div>
+    <div class="note-text" id="nowNoteText"></div>
+    <button class="note-edit-btn" id="noteEditBtn">編集</button>
+  </div>
+
+  <!-- ミニリール -->
+  <div class="mini-reels">
+    <div class="mini-reel" id="miniReelL"></div>
+    <div class="tape-line-mini"></div>
+    <div class="tape-speed" id="tapeSpeed">◼ STOP</div>
+    <div class="tape-line-mini"></div>
+    <div class="mini-reel" id="miniReelR"></div>
+  </div>
+
+  <!-- YouTube -->
+  <div class="yt-wrap">
+    <div class="yt-ph" id="ytPh">
+      <div class="yt-ph-icon">▶</div>
+      <div class="yt-ph-text">TRACK を選択して再生</div>
+    </div>
+    <div id="ytFrame" style="position:absolute;inset:0;width:100%;height:100%;"></div>
+  </div>
+
+  <!-- コントロール -->
+  <div class="controls">
+    <button class="c-btn" id="prevBtn" title="前">◀◀</button>
+    <button class="c-btn play inactive" id="playBtn">▶</button>
+    <button class="c-btn" id="nextBtn" title="次">▶▶</button>
+  </div>
+</div>
+
+<!-- ═══════ TRACK LIST ═══════ -->
+<div class="list-header">
+  <div class="list-label">TRACK LIST</div>
+  <div class="list-count" id="listCount"></div>
+</div>
+<div class="track-list" id="trackList"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// TRACK DATA  ※ローカルに保存したIDは引き継がれます
+// ═══════════════════════════════════════════
+const TRACKS = [
+  { id: 'msc4',  artist: 'MSC',  title: '宿ノ斜塔',          year: 2006, ytId: 'JVRT1_7nwXQ', note: `2006年。「宿」は新宿のこと。MSCが積み上げてきた新宿アングラシーンの集大成的な一曲。タイトルの詩的なセンスも光る。` },
+  { id: 'sc1',   artist: 'Zeebra', title: "I'm Still No.1",  year: 2001, ytId: 'Koltw8O3Zrs', note: `2001年。ZeebraがキングギドラやDragon Ashとの共演を経て放ったソロ曲。日本語ラップの第一世代としての矜持と、シーンのトップであり続ける宣言が込められた一曲。` },
+  { id: 'sc2',   artist: 'Zeebra', title: 'Parteechecka',   year: 1998, ytId: 'nD1RwNYdYW8', note: `1998年。Zeebraの1stソロアルバム収録。パーティーチェッカーという造語が示す通り、ストリートのパーティーシーンを描いた軽快かつキレのある一曲。` },
+  { id: 'sc3',   artist: 'Zeebra', title: '未来への鍵',      year: 2003, ytId: 'VmVFYm474dw', note: `2003年リリース。Zeebraがより広いリスナーに向けて放った、メッセージ性の高い一曲。ストリートの視点を保ちながらも、希望を語る珍しいZeebraの側面が見える。` },
+  { id: 'nmu1',  artist: 'NITRO', title: 'NITRO MICROPHONE UNDERGROUND', year: 2000, ytId: 'CLxWD210f5Q', note: `2000年リリース。NITRO MICROPHONE UNDERGROUNDの自己紹介的タイトル曲。SUIKEN、RINO LATINA IIら8人のMCが集結したクルーの名刺。日本語ラップ史に残る名曲のひとつ。` },
+  { id: 'nmu2',  artist: 'NITRO', title: "Jus' Playin'",    year: 2000, ytId: 'Aj2pNu3CG9k', note: `2000年。1stアルバム収録。NMUのグルーヴ感が際立つトラック。NYのヒップホップに影響を受けながらも、独自の日本語のフロウを確立していた時期。` },
+  { id: 'nmu3',  artist: 'NITRO', title: 'ASAMA131',        year: 2000, ytId: 'sBc1lJWkHbg', note: `2000年。NMUの浅間町周辺の地名を冠した曲とも言われる。クルー全員の個性が噛み合った、アングラ感の強い一曲。` },
+  { id: 'nmu4',  artist: 'NITRO', title: 'Day One',         year: 2025, ytId: '33KtlnY6pRw', note: `2025年リリースの新曲。活動休止を経て復活したNMUが放った一曲。あの頃の空気感を保ちながら、現在地を示す。` },
+  { id: 'tbh1',  artist: 'TBH',  title: '未来は俺等の手の中', year: 2003, ytId: 'u5KV0B0teIA', note: `2003年。THA BLUE HERBの代表曲のひとつ。BOSSの緻密なリリックとILL-BOSTINOのビートが完璧に噛み合う。札幌から発信された、北海道ヒップホップの金字塔。` },
+  { id: 'tbh2',  artist: 'TBH',  title: "COLD CHILLIN'",   year: 2019, ytId: 'uqUhY8x6fxM', note: `2019年リリース。長年の活動を経たTBHが放った一曲。タイトル通りの冷静さと、積み重なった言葉の重みが共存する。` },
+  { id: 'tbh3',  artist: 'TBH',  title: 'ONCE UPON A LAIF IN SAPPORO', year: 1998, ytId: 'mHaz7S92scw', note: `1998年。TBHの初期作品。「LAIF」は「LIFE」のスラング。札幌の冬の空気感がそのまま音になったような、孤高の一曲。日本語ラップのアングラ史において欠かせない名作。` },
+  { id: 'kg1',   artist: 'キングギドラ', title: '公開処刑',   year: 2002, ytId: '9qPz_ikz7pY', note: `2002年、約7年ぶりの復活作「最終兵器」収録。Zeebra、K DUB SHINE、JAY-Eによるスーパーグループ。相手を言葉で叩き切るディス文化の象徴的な一曲。` },
+  { id: 'kg2', artist: 'キングギドラ', title: 'Masta Blasta', year: 1995, ytId: 'FADBq1fdkJI', note: `1995年デビュー作収録。日本語ラップ黎明期に颯爽と現れたキングギドラの初期代表曲。NYのヒップホップを直接吸収した、当時としては圧倒的なクオリティ。` },
+  { id: 'sz1',   artist: 'SHAKKAZOMBIE', title: '空を取り戻した日', year: 2000, ytId: 'tp2OlcaVz3Y', note: `SHAKKAZOMBIEの中でも特に詩的な一曲。重さの中に希望が滲む、彼らの感性が最も凝縮されたトラック。メロウなビートとOSUMIのリリックが絶妙に絡み合う。` },
+  { id: 'sz2',   artist: 'SHAKKAZOMBIE', title: '虹',          year: 2001, ytId: 'PJgQ5VR69Ec', note: `タイトルが示す通り、雨上がりのような清涼感と余韻を持つ一曲。アングラシーンの中で異色の美しさを放つSHAKKAZOMBIEならではの世界観。` },
+  { id: 'tx1',   artist: 'TOKONA-X', title: 'MOBB RAPS',    year: 2001, ytId: '1KUqlFh6VcY', note: `2001年。名古屋出身のTOKONA-Xはそのカリスマ性と圧倒的なフロウで知られる。2004年に25歳で急逝。この曲はその生き様を伝える代表曲のひとつ。` },
+  { id: 'tx2',   artist: 'TOKONA-X', title: "C'MON AT MY HOOD", year: 2003, ytId: 'qj6AMCmJ1xA', note: `2003年。TOKONA-Xの出身地・名古屋への強いアイデンティティが滲む一曲。東京中心だった日本語ラップシーンに、別の地方からの強烈な風を吹き込んだ。` },
+  { id: 'db1',   artist: 'DABO',  title: '拍手喝采',         year: 2003, ytId: 'ZAU-qlDTmR4', note: `DABOの代表曲のひとつ。観客への皮肉とも自己肯定とも取れる複雑なリリックが印象的。洗練されたフロウの中にストリートのリアルが滲む。` },
+  { id: 'db2',   artist: 'DABO',  title: 'O-Re-Ba-Na',     year: 2004, ytId: 'rHODyO2soUY', note: `「俺はな」を音節化したタイトルが示す通り、DABOの自己表現が全開の一曲。韻の踏み方と言葉選びのセンスが光る。` },
+  { id: 'se1',   artist: 'SEEDA', title: '花と雨',           year: 2005, ytId: 'PysB7MltDwA', note: `2005年。SEEDAの代表曲。薬物依存と更生を赤裸々に綴ったリリックは、日本語ラップ史上最も私小説的な作品のひとつ。後に映画化もされた。` },
+  { id: 'se2', artist: 'SEEDA', title: 'CONCRETE GREEN 1', year: 2006, ytId: 'y71lzXSCk28', note: `2006年アルバム「CONCRETE GREEN」収録。コンクリートジャングルに生きる者たちの視点から描かれた、SEEDAの世界観が凝縮された作品。` },
+  { id: 'se3', artist: 'SEEDA', title: 'CONCRETE GREEN 2', year: 2006, ytId: 'm-FNhJ_mq0I', note: `2006年。CONCRETE GREENアルバム収録。SEEDAのリリシストとしての深みが増した一曲。` },
+  { id: 'se4', artist: 'SEEDA', title: 'CONCRETE GREEN 3', year: 2006, ytId: 'qbRPLYmzzl4', note: `2006年。CONCRETE GREENアルバム収録。重くリアルなストリート描写が続く。` },
+  { id: 'se5', artist: 'SEEDA', title: 'CONCRETE GREEN 5', year: 2006, ytId: 'x2Zc-vdrYSo', note: `2006年。CONCRETE GREENアルバム収録。アルバムを締めくくる重要なトラック。` },
+  { id: 'gk1', artist: '餓鬼レンジャー', title: 'リップ・サービス', year: 1998, ytId: 'yCR7BJnEME4', note: `1998年。餓鬼レンジャーは大阪出身の老舗クルー。関西弁のラップで東京中心のシーンに風穴を開けた。このトラックはそのユーモアとスキルが共存する代表作。` },
+  { id: 'gk2',   artist: '餓鬼レンジャー', title: 'UPPER JAM', year: 2000, ytId: 'aFAesSVlKAY', note: `2000年。餓鬼レンジャーが全国区の知名度を得た時期の作品。パーティーラップとアングラが混在した独自のスタンスは、大阪ならではのものだった。` },
+  { id: 'oz1',   artist: 'OZROSAURUS', title: 'AREA AREA',  year: 2001, ytId: 'js3KM8rx8W4', note: `2001年。OZROSAURUSはMACCHO、CHOZEによる横浜のデュオ。「AREA」は地元・横浜への強いリスペクト。重低音のビートとMACCHOの圧倒的なボイスが特徴。` },
+  { id: 'oz2',   artist: 'OZROSAURUS', title: "ROLLIN'045", year: 2003, ytId: 'U2Xr5KMxf14', note: `2003年。「045」は横浜の市外局番。地元愛を全面に出したOZROSAURUSの代名詞的な一曲。横浜のヒップホップシーンを象徴する。` },
+];
+
+// ═══════════════════════════════
+// YouTube IFrame API
+// ═══════════════════════════════
+let ytPlayer = null;
+let ytReady = false;
+
+// API読み込み
+const tag = document.createElement('script');
+tag.src = 'https://www.youtube.com/iframe_api';
+document.head.appendChild(tag);
+
+function onYouTubeIframeAPIReady() {
+  ytReady = true;
+  // 初期化済みトラックがあれば再生
+  if (pendingYtId) {
+    createPlayer(pendingYtId);
+    pendingYtId = null;
+  }
+}
+
+let pendingYtId = null;
+
+function createPlayer(ytId) {
+  if (!ytReady) {
+    pendingYtId = ytId;
+    return;
+  }
+  const ph = document.getElementById('ytPh');
+  if (ph) ph.style.display = 'none';
+
+  if (ytPlayer) {
+    ytPlayer.loadVideoById(ytId);
+    return;
+  }
+
+  ytPlayer = new YT.Player('ytFrame', {
+    videoId: ytId,
+    playerVars: {
+      autoplay: 1,
+      rel: 0,
+      playsinline: 1,
+    },
+    events: {
+      onStateChange: (e) => {
+        // 0 = ended → 次の曲へ
+        if (e.data === YT.PlayerState.ENDED) {
+          nextTrack();
+        }
+      },
+      onError: (e) => {
+        // 再生エラー時も次へスキップ
+        console.warn('YT error', e.data);
+        nextTrack();
+      }
+    }
+  });
+}
+// IDとメモはTRACKS配列に直接保持。
+// SAVEするたびにHTMLファイルとしてダウンロード。
+// ═══════════════════════════════
+function getYtId(t) { return t.ytId || ''; }
+function getNote(t) { return t.note || ''; }
+
+function saveTrackData(tid, ytId, note) {
+  const t = TRACKS.find(x => x.id === tid);
+  if (!t) return;
+  t.ytId = ytId;
+  t.note = note;
+  exportFile();
+}
+
+function exportFile() {
+  const tracksJson = TRACKS.map(t => {
+    const artist = t.artist.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    const title  = (t.title  || '').replace(/\\/g,'\\\\').replace(/`/g,'\\`');
+    const ytId   = (t.ytId   || '').replace(/\\/g,'\\\\').replace(/`/g,'\\`');
+    const note   = (t.note   || '').replace(/\\/g,'\\\\').replace(/`/g,'\\`');
+    return `  { id: '${t.id}', artist: '${artist}', title: \`${title}\`, year: ${t.year}, ytId: \`${ytId}\`, note: \`${note}\` }`;
+  }).join(',\n');
+
+  const html = document.documentElement.outerHTML;
+  const newHtml = html.replace(
+    /const TRACKS = \[[\s\S]*?\];/,
+    'const TRACKS = [\n' + tracksJson + '\n];'
+  );
+
+  const blob = new Blob([newHtml], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '地下TAPE.html';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✓ 保存 & ダウンロード完了 → このファイルに上書き保存してください');
+}
+
+function showToast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.style.cssText = [
+      'position:fixed','bottom:28px','left:50%','transform:translateX(-50%)',
+      'background:#ffb800','color:#0c0b09','font-family:Share Tech Mono,monospace',
+      'font-size:10px','letter-spacing:1px','padding:10px 16px',
+      'z-index:99999','pointer-events:none','opacity:0','transition:opacity 0.25s',
+      'white-space:nowrap','max-width:90vw','text-align:center'
+    ].join(';');
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 4000);
+}
+
+// ═══════════════════════════════
+// State
+// ═══════════════════════════════
+const ARTISTS = ['ALL', ...new Set(TRACKS.map(t => t.artist))];
+let filter = 'ALL';
+let isShuffle = false;
+let currentIdx = 0;
+let isPlaying = false;
+let shuffleQ = [];
+let modalTrack = null;
+
+function filtered() { return filter === 'ALL' ? TRACKS : TRACKS.filter(t => t.artist === filter); }
+
+// ═══════════════════════════════
+// Reel animation helpers
+// ═══════════════════════════════
+function setPlaying(on) {
+  isPlaying = on;
+  // SVGリール
+  document.getElementById('svgReelL').classList.toggle('spinning', on);
+  document.getElementById('svgReelR').classList.toggle('spinning', on);
+  // ミニリール
+  document.getElementById('miniReelL').classList.toggle('spinning', on);
+  document.getElementById('miniReelR').classList.toggle('spinning', on);
+  // transport
+  document.getElementById('transportLabel').textContent = on ? 'PLAY' : 'STOP';
+  document.getElementById('tapeSpeed').textContent = on ? '▶ PLAY' : '◼ STOP';
+  [1,2,3].forEach(i => document.getElementById('td'+i).classList.toggle('active', on));
+  // play button
+  const pb = document.getElementById('playBtn');
+  pb.textContent = on ? '⏸' : '▶';
+  pb.classList.toggle('inactive', !on);
+}
+
+// ═══════════════════════════════
+// Build UI
+// ═══════════════════════════════
+function buildFilters() {
+  const wrap = document.getElementById('filterWrap');
+  wrap.innerHTML = '';
+  ARTISTS.forEach(a => {
+    const b = document.createElement('button');
+    b.className = 'f-btn' + (a === filter ? ' active' : '');
+    b.textContent = a;
+    b.onclick = () => { filter = a; currentIdx = 0; shuffleQ = []; buildFilters(); buildList(); };
+    wrap.appendChild(b);
+  });
+}
+
+function buildList() {
+  const list = document.getElementById('trackList');
+  const ft = filtered();
+  document.getElementById('listCount').textContent = ft.length + ' TRACKS';
+  list.innerHTML = '';
+  ft.forEach((t, i) => {
+    const hasId = !!getYtId(t);
+    const hasNote = !!getNote(t);
+    const isNow = (i === currentIdx);
+    const div = document.createElement('div');
+    div.className = 't-item' + (isNow ? ' playing' : '');
+    div.innerHTML = `
+      <div class="t-num">${isNow ? '<div class="eq"><span></span><span></span><span></span></div>' : (i+1)}</div>
+      <div class="t-info">
+        <div class="t-name">${t.title}</div>
+        <div class="t-artist">${t.artist}</div>
+      </div>
+      <div class="t-right">
+        <div class="t-year">${t.year}</div>
+        ${hasNote ? '<div class="note-dot"></div>' : ''}
+        ${!hasId ? '<div class="yt-badge">ID?</div>' : ''}
+      </div>`;
+    div.onclick = () => handleTap(i);
+    list.appendChild(div);
+  });
+}
+
+function updateLCD(t) {
+  const title = document.getElementById('lcdTitle');
+  title.textContent = t ? t.title : '— SELECT TRACK —';
+  title.classList.toggle('placeholder', !t);
+  document.getElementById('lcdArtist').textContent = t ? t.artist : '';
+  document.getElementById('lcdYear').textContent = t ? t.year : '';
+}
+
+function updateNote() {
+  const ft = filtered();
+  if (!ft.length) return;
+  const t = ft[currentIdx];
+  const note = getNote(t);
+  const el = document.getElementById('nowNote');
+  document.getElementById('nowNoteText').textContent = note;
+  el.classList.toggle('visible', !!note);
+}
+
+// ═══════════════════════════════
+// Playback
+// ═══════════════════════════════
+function handleTap(idx) {
+  currentIdx = idx;
+  const t = filtered()[idx];
+  if (getYtId(t)) { playTrack(); }
+  else { openModal(t); }
+}
+
+function playTrack() {
+  const ft = filtered();
+  if (!ft.length) return;
+  const t = ft[currentIdx];
+  const ytId = getYtId(t);
+  if (!ytId) { openModal(t); return; }
+
+  const ph = document.getElementById('ytPh');
+  if (ph) ph.style.display = 'none';
+  createPlayer(ytId);
+
+  updateLCD(t);
+  updateNote();
+  setPlaying(true);
+  buildList();
+
+  setTimeout(() => {
+    const items = document.querySelectorAll('.t-item');
+    if (items[currentIdx]) items[currentIdx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, 80);
+}
+
+function nextTrack() {
+  const ft = filtered();
+  if (!ft.length) return;
+  if (isShuffle) {
+    if (!shuffleQ.length) shuffleQ = [...ft.keys()].filter(i => i !== currentIdx).sort(() => Math.random() - 0.5);
+    currentIdx = shuffleQ.shift();
+  } else {
+    currentIdx = (currentIdx + 1) % ft.length;
+  }
+  playTrack();
+}
+
+function prevTrack() {
+  const ft = filtered();
+  if (!ft.length) return;
+  currentIdx = (currentIdx - 1 + ft.length) % ft.length;
+  playTrack();
+}
+
+// ═══════════════════════════════
+// Modal
+// ═══════════════════════════════
+function openModal(t) {
+  modalTrack = t;
+  document.getElementById('modalTitle').textContent = t.title;
+  document.getElementById('modalSub').textContent = t.artist + '  ·  ' + t.year;
+  document.getElementById('modalYtInput').value = getYtId(t) || '';
+  document.getElementById('modalNoteInput').value = getNote(t) || '';
+  document.getElementById('modalHint').textContent = getYtId(t) ? '' : 'URLごとペーストしてもOK。IDが自動で抽出されます。';
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  modalTrack = null;
+}
+
+document.getElementById('modalCancel').onclick = closeModal;
+
+document.getElementById('modalSearch').onclick = () => {
+  if (!modalTrack) return;
+  window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(modalTrack.artist + ' ' + modalTrack.title), '_blank');
+};
+
+document.getElementById('modalSave').onclick = () => {
+  if (!modalTrack) return;
+  let input = document.getElementById('modalYtInput').value.trim();
+  const m = input.match(/(?:v=|youtu\.be\/)([A-Za-z0-9_\-]{11})/);
+  const id = m ? m[1] : input;
+  const note = document.getElementById('modalNoteInput').value.trim();
+  saveTrackData(modalTrack.id, id, note);
+  const saved = modalTrack;
+  closeModal();
+  const ft = filtered();
+  const idx = ft.findIndex(t => t.id === saved.id);
+  if (idx !== -1 && id) { currentIdx = idx; playTrack(); }
+  else { buildList(); updateNote(); }
+};
+
+document.getElementById('modal').onclick = e => { if (e.target === document.getElementById('modal')) closeModal(); };
+document.getElementById('noteEditBtn').onclick = () => { const ft = filtered(); if (ft.length) openModal(ft[currentIdx]); };
+
+// ═══════════════════════════════
+// Controls
+// ═══════════════════════════════
+document.getElementById('playBtn').onclick = () => {
+  const ft = filtered(); if (!ft.length) return;
+  if (!isPlaying) { playTrack(); }
+  else {
+    const t = ft[currentIdx]; const ytId = getYtId(t); if (!ytId) return;
+    if (ytPlayer) ytPlayer.pauseVideo();
+    setPlaying(false);
+  }
+};
+
+document.getElementById('nextBtn').onclick = nextTrack;
+document.getElementById('prevBtn').onclick = prevTrack;
+
+document.getElementById('shuffleBtn').onclick = () => {
+  isShuffle = !isShuffle;
+  shuffleQ = [];
+  document.getElementById('shuffleBtn').classList.toggle('on', isShuffle);
+};
+
+// Init
+buildFilters();
+buildList();
+updateLCD(null);
+</script>
+</body>
+</html>
